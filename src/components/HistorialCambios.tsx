@@ -67,6 +67,8 @@ function describirCambio(cambio: TicketCambio): string {
   // desde la base.
   if (cambio.campo === 'subtarea') return cambio.valor_nuevo ?? 'cambió una subtarea'
   if (cambio.campo === 'recurrencia') return cambio.valor_nuevo ?? 'cambió la repetición'
+  // Contenido copiado al duplicar (0062).
+  if (cambio.campo === 'duplicado') return cambio.valor_nuevo ?? 'copió contenido de otra tarea'
   if (cambio.campo === 'miembro') {
     return cambio.valor_nuevo
       ? `agregó a ${cambio.valor_nuevo} al grupo`

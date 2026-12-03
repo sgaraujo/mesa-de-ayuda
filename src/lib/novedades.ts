@@ -23,6 +23,25 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: '2026-12-03-duplicar',
+    fecha: '2026-12-03',
+    titulo: 'Duplicar eligiendo qué se copia',
+    puntos: [
+      {
+        titulo: 'Tú decides qué lleva la copia',
+        texto:
+          'Al duplicar una tarea puedes marcar si se copian la descripción, las subtareas, los archivos adjuntos y los comentarios. Por defecto se copia solo la estructura: descripción y subtareas, sin archivos ni comentarios.',
+        audiencia: 'equipo',
+      },
+      {
+        titulo: 'Repeticiones limpias',
+        texto:
+          'Cada tarea que se genera por repetición empieza sin comentarios, sin archivos y sin avance anterior: solo con lo necesario para la nueva ejecución.',
+        audiencia: 'equipo',
+      },
+    ],
+  },
+  {
     id: '2026-11-17-estadisticas',
     fecha: '2026-11-17',
     titulo: 'Estadísticas con el trabajo real del periodo',

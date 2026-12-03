@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useArea } from '../context/AreaContext'
@@ -23,6 +23,8 @@ import { separarTiempo, combinarTiempo, formatearTiempo } from '../lib/tiempo'
 import { ArchivosTicket } from './ArchivosTicket'
 import { AdjuntosSolicitud } from './AdjuntosSolicitud'
 import { ComentariosTicket } from './ComentariosTicket'
+import { DuplicarTareaDialog, type ArchivoOrigen, type OpcionesDuplicar } from './DuplicarTareaDialog'
+import { copiarArchivo } from '../lib/archivos'
 import { HistorialCambios } from './HistorialCambios'
 import { RespuestaFinalizacion } from './RespuestaFinalizacion'
 import { RechazarSolicitud } from './RechazarSolicitud'
@@ -177,6 +179,9 @@ export function TicketDetalleModal({
   // Panel del motivo al eliminar una tarea con otras personas (migración 0054).
   const [pidiendoMotivoEliminar, setPidiendoMotivoEliminar] = useState(false)
   const [duplicando, setDuplicando] = useState(false)
+  const [pidiendoDuplicar, setPidiendoDuplicar] = useState(false)
+  // Estable: el diálogo la usa en la dependencia de su efecto de Escape.
+  const cerrarDuplicar = useCallback(() => setPidiendoDuplicar(false), [])
   const [cambiandoArea, setCambiandoArea] = useState(false)
   // Número de la tarea de la que se duplicó esta. Se consulta aparte y no
   // dentro de TICKET_SELECT: si esa consulta falla, el tablero no se queda vacío.
@@ -441,19 +446,14 @@ export function TicketDetalleModal({
   }
 
   // Copia la tarea guardada (no los cambios sin guardar del formulario) para
-  // procesos recurrentes. Conserva contenido, adjunto, proyecto, prioridad,
-  // tiempo propuesto y responsables; arranca en curso, sin tiempo ejecutado,
-  // sin fecha requerida (la del original suele haber pasado) y sin
-  // comentarios. Si el original no tenía responsable, queda a cargo de quien
+  // procesos recurrentes. Conserva título, proyecto, tipo, prioridad, tiempo
+  // propuesto y responsables; descripción, subtareas, archivos y comentarios,
+  // según lo que se elija en DuplicarTareaDialog (migración 0062). Arranca en
+  // curso, sin tiempo ejecutado y sin fecha requerida (la del original suele
+  // haber pasado). Si el original no tenía responsable, queda a cargo de quien
   // duplica.
-  async function handleDuplicar() {
+  async function handleDuplicar(opciones: OpcionesDuplicar, archivosOrigen: ArchivoOrigen[]) {
     if (!profile) return
-    if (!(await confirmar({
-      titulo: `¿Duplicar la tarea #${ticket.numero}?`,
-      descripcion: 'Se creará una tarea nueva en curso con el mismo contenido, sin los comentarios.',
-      textoConfirmar: 'Duplicar',
-      tono: 'normal',
-    }))) return
     setError(null)
     setDuplicando(true)
 
@@ -464,18 +464,19 @@ export function TicketDetalleModal({
         // El prefijo distingue la copia del original a simple vista. Una copia
         // de otra copia no lo repite ("Copy - Copy - ...").
         titulo: ticket.titulo.startsWith(PREFIJO_COPIA) ? ticket.titulo : `${PREFIJO_COPIA}${ticket.titulo}`,
-        descripcion: ticket.descripcion,
+        descripcion: opciones.descripcion ? ticket.descripcion : '',
         solicitante_id: profile.id,
         empresa_solicitante: profile.empresa,
         area_id: ticket.area_id,
         proyecto_id: ticket.proyecto_id,
         tipo_id: ticket.tipo_id,
+        proyecto_rrhh: ticket.proyecto_rrhh ?? null,
         prioridad: ticket.prioridad,
         es_grupal: ticket.es_grupal,
         asignado_a: asignadoA,
         estado: 'en_curso',
         tiempo_propuesto_horas: ticket.tiempo_propuesto_horas,
-        archivo_url: ticket.archivo_url,
+        archivo_url: opciones.adjuntos ? ticket.archivo_url : null,
         duplicado_de: ticket.id,
       })
       .select('id')
@@ -500,11 +501,49 @@ export function TicketDetalleModal({
     })
     void notificarAsignacion(creado.id, asignadoA ? [asignadoA] : miembrosOriginales)
 
+    // Subtareas, comentarios y archivos: primero se copian los archivos en
+    // Storage (comentarios/ si quedan en un comentario copiado, solicitudes/
+    // si no) y después la base los registra todos de una vez.
+    let errorContenido = false
+    const archivosACopiar = opciones.adjuntos ? archivosOrigen : []
+    if (opciones.subtareas || opciones.comentarios || archivosACopiar.length > 0) {
+      try {
+        const copiados = await Promise.all(archivosACopiar.map(async (archivo) => ({
+          origen: archivo.id,
+          ruta: await copiarArchivo(
+            archivo.ruta,
+            opciones.comentarios && archivo.comentario_id ? 'comentarios' : 'solicitudes',
+            creado.id,
+          ),
+        })))
+        const { error: errorCopia } = await supabase.rpc('copiar_contenido_duplicado', {
+          p_copia: creado.id,
+          p_subtareas: opciones.subtareas,
+          p_comentarios: opciones.comentarios,
+          p_archivos: copiados,
+        })
+        if (errorCopia) throw errorCopia
+      } catch (errorCopia) {
+        console.error('No se pudo copiar el contenido de la tarea:', errorCopia)
+        errorContenido = true
+      }
+    }
+
     const { data: copia } = await supabase.from('tickets').select(TICKET_SELECT).eq('id', creado.id).single()
     setDuplicando(false)
+    setPidiendoDuplicar(false)
     if (!copia) {
       setError('La tarea se duplicó, pero no se pudo abrir. Recarga el tablero para verla.')
       return
+    }
+    if (errorContenido) {
+      // Se abre la copia igual (Cancelar o Abrir): el aviso solo informa.
+      await confirmar({
+        titulo: 'La copia quedó incompleta',
+        descripcion: `La tarea #${(copia as { numero: number }).numero} se creó, pero no se pudieron copiar sus subtareas, comentarios o archivos.`,
+        textoConfirmar: 'Abrir la copia',
+        tono: 'normal',
+      })
     }
     onDuplicado?.(copia as unknown as TicketConRelaciones)
   }
@@ -618,7 +657,7 @@ export function TicketDetalleModal({
               <button
                 type="button"
                 className="detalle__boton-icono"
-                onClick={handleDuplicar}
+                onClick={() => setPidiendoDuplicar(true)}
                 disabled={duplicando || hayCambios}
                 title={hayCambios ? 'Guarda los cambios antes de duplicar' : 'Duplicar tarea'}
                 aria-label="Duplicar tarea"
@@ -1251,6 +1290,14 @@ export function TicketDetalleModal({
           </footer>
         )}
       </div>
+      {pidiendoDuplicar && (
+        <DuplicarTareaDialog
+          ticket={ticket}
+          procesando={duplicando}
+          onConfirmar={(opciones, archivos) => void handleDuplicar(opciones, archivos)}
+          onCancelar={cerrarDuplicar}
+        />
+      )}
     </div>
   )
 }

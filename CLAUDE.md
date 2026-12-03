@@ -33,7 +33,7 @@ supabase secrets set SITE_URL=...         # variables de las Edge Functions
 ```
 
 Las migraciones son SQL plano, numeradas secuencialmente (`0001_...` a
-`0061_...` actualmente) y nunca se editan retroactivamente — un cambio de
+`0062_...` actualmente) y nunca se editan retroactivamente — un cambio de
 esquema siempre es una migración nueva.
 
 ## Arquitectura
@@ -157,7 +157,16 @@ Esquema completo en `supabase/migrations/`. Piezas clave:
   la mensual y las copias diarias llevan la fecha completa en el título.
   Desde la 0055 también `semanal`, con los días elegidos en
   `recurrencia_dias_semana` (1 = lunes … 7 = domingo; uno o varios); la
-  copia lleva en el título el día de la semana y la fecha.
+  copia lleva en el título el día de la semana y la fecha. Desde la 0062 la
+  copia no lleva `archivo_url`: ninguna repetición arrastra comentarios,
+  archivos ni avance de la original.
+- Duplicar (migraciones 0028 y 0062): `DuplicarTareaDialog` deja elegir si la
+  copia lleva descripción, subtareas, archivos y comentarios. El cliente crea
+  la tarea (`duplicado_de`), copia los archivos en Storage y llama a
+  `copiar_contenido_duplicado()`, que registra todo de una vez. Los
+  comentarios copiados conservan autor y fecha, llevan
+  `ticket_comentarios.copiado_de`, no notifican, no copian menciones y no
+  cuentan como actividad en `actividad_tickets()`.
 - Vencimientos (migración 0041): `tickets.fecha_compromiso` la define el
   equipo; el vencimiento se mide contra ella o, si está vacía, contra
   `fecha_requerida` (`src/lib/vencimiento.ts`: semáforo verde / amarillo a

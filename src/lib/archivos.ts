@@ -88,6 +88,21 @@ export async function subirArchivoSolicitud(ticketId: string, archivo: File): Pr
   return { ruta, nombre: archivo.name, tamano: archivo.size, tipo: archivo.type }
 }
 
+// Copia en Storage un archivo de otra tarea (al duplicarla) a la carpeta de
+// la copia, con el mismo nombre. El registro lo hace copiar_contenido_duplicado()
+// (migración 0062).
+export async function copiarArchivo(
+  rutaOrigen: string,
+  carpeta: 'solicitudes' | 'comentarios',
+  ticketId: string,
+): Promise<string> {
+  const nombre = rutaOrigen.split('/').pop() || 'archivo'
+  const ruta = `${carpeta}/${ticketId}/${crypto.randomUUID()}/${nombre}`
+  const { error } = await supabase.storage.from(BUCKET).copy(rutaOrigen, ruta)
+  if (error) throw error
+  return ruta
+}
+
 export function urlArchivo(ruta: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
 }

@@ -1187,6 +1187,60 @@ label {
   white-space: pre-line;
 }
 
+/* Qué se copia al duplicar una tarea (DuplicarTareaDialog). */
+.duplicar__opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.duplicar__opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.duplicar__opcion input {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.duplicar__opcion span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.duplicar__opcion strong {
+  font-size: 0.9rem;
+}
+
+.duplicar__opcion small {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.duplicar__opcion--vacia {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .modal-panel h2 {
   margin: 0.4rem 0;
   font-size: 1.15rem;
@@ -4201,6 +4255,15 @@ span.subtarea__responsable {
 .comentario__cabecera time {
   font-size: 0.76rem;
   color: var(--text-muted);
+}
+
+.comentario__copiado {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 
 .comentario__texto {

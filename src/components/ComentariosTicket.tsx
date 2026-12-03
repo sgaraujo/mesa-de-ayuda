@@ -219,6 +219,9 @@ export function ComentariosTicket({ ticketId, onComentado }: ComentariosTicketPr
                   <div className="comentario__cabecera">
                     <strong>{autor}</strong>
                     <time dateTime={comentario.created_at}>{formatearFecha(comentario.created_at)}</time>
+                    {comentario.copiado_de && (
+                      <span className="comentario__copiado" title="Copiado de la tarea original al duplicarla">Copiado</span>
+                    )}
                   </div>
                   {comentario.texto && (
                     <p className="comentario__texto">

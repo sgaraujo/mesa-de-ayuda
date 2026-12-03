@@ -166,6 +166,8 @@ export interface TicketComentario {
   autor_id: string | null
   texto: string
   created_at: string
+  // Comentario original, si se copió al duplicar la tarea (migración 0062).
+  copiado_de?: string | null
 }
 
 // Archivos adjuntos en comentarios (migración 0029). El adjunto de la
