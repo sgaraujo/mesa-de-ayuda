@@ -1,5 +1,4 @@
-import { useState, type MouseEvent } from 'react'
-import { descargarConNombre, esImagen, extensionDe, pesoLegible } from '../lib/archivos'
+import { esImagen, extensionDe, pesoLegible } from '../lib/archivos'
 
 interface ArchivoAdjuntoProps {
   nombre: string
@@ -30,37 +29,19 @@ export function IconoDescarga() {
   )
 }
 
-// Botón de descarga que guarda el archivo con su nombre original. El href
-// (con ?download=) queda de respaldo: si la descarga por la app falla, o se
-// abre con clic medio o "guardar enlace como", el navegador usa ese.
-export function EnlaceDescarga({ url, urlDescarga, nombre }: { url: string; urlDescarga: string; nombre: string }) {
-  const [descargando, setDescargando] = useState(false)
-
-  async function descargar(e: MouseEvent<HTMLAnchorElement>) {
-    // Ctrl/Cmd/Shift + clic: se respeta lo que el navegador haga con el enlace.
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
-    e.preventDefault()
-    if (descargando) return
-    setDescargando(true)
-    try {
-      await descargarConNombre(url, nombre)
-    } catch (error) {
-      console.error('No se pudo descargar con el nombre original:', (error as Error).message)
-      window.location.href = urlDescarga
-    } finally {
-      setDescargando(false)
-    }
-  }
-
+// Botón de descarga con el nombre original. El nombre lo pone Storage con el
+// ?download= de urlDescarga (Content-Disposition con filename* en UTF-8, que
+// respeta tildes, eñes y espacios). Antes se bajaba como blob y se guardaba
+// desde la app, pero con algunos navegadores, extensiones o gestores de
+// descargas el archivo quedaba con el id del blob (letras y números al azar).
+export function EnlaceDescarga({ urlDescarga, nombre }: { urlDescarga: string; nombre: string }) {
   return (
     <a
       href={urlDescarga}
       download={nombre}
-      onClick={(e) => void descargar(e)}
-      className={`archivo-adjunto__descargar${descargando ? ' archivo-adjunto__descargar--cargando' : ''}`}
+      className="archivo-adjunto__descargar"
       aria-label={`Descargar ${nombre}`}
-      aria-busy={descargando}
-      title={descargando ? 'Descargando…' : 'Descargar'}
+      title="Descargar"
     >
       <IconoDescarga />
     </a>
@@ -79,7 +60,7 @@ export function ArchivoAdjunto({ nombre, url, urlDescarga, tamano }: ArchivoAdju
           {tamano ? <span>{pesoLegible(tamano)}</span> : null}
         </span>
       </a>
-      <EnlaceDescarga url={url} urlDescarga={urlDescarga} nombre={nombre} />
+      <EnlaceDescarga urlDescarga={urlDescarga} nombre={nombre} />
     </div>
   )
 }

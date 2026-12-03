@@ -127,7 +127,7 @@ export function ArchivosTicket({ ticket }: { ticket: TicketConRelaciones }) {
             </span>
             <span className="archivos-ticket__origen">{fila.origen}</span>
           </div>
-          <EnlaceDescarga url={fila.url} urlDescarga={fila.urlDescarga} nombre={fila.nombre} />
+          <EnlaceDescarga urlDescarga={fila.urlDescarga} nombre={fila.nombre} />
         </li>
       ))}
     </ul>

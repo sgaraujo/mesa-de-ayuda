@@ -107,25 +107,11 @@ export function urlArchivo(ruta: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
 }
 
-// Fuerza la descarga con el nombre original (en el bucket se guarda con un uuid).
+// Fuerza la descarga con el nombre original (en el bucket se guarda con un
+// uuid o un nombre sin tildes): Storage responde con Content-Disposition y
+// filename* en UTF-8, que los navegadores usan tal cual (tildes, eñes,
+// espacios). El atributo download de un <a> no sirve aquí: se ignora entre
+// dominios.
 export function urlDescarga(ruta: string, nombre: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(ruta, { download: nombre }).data.publicUrl
-}
-
-// Descarga el archivo con su nombre original. El ?download= de urlDescarga
-// depende del encabezado que arma Storage, que con tildes, eñes o espacios no
-// siempre respeta el nombre, y el atributo download de un <a> se ignora entre
-// dominios. Por eso se baja como blob y se guarda desde la propia app.
-export async function descargarConNombre(url: string, nombre: string): Promise<void> {
-  const respuesta = await fetch(url)
-  if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`)
-  const blob = await respuesta.blob()
-  const enlace = document.createElement('a')
-  enlace.href = URL.createObjectURL(blob)
-  enlace.download = nombre
-  document.body.appendChild(enlace)
-  enlace.click()
-  enlace.remove()
-  // Se libera después: revocarla en el mismo tick cancela la descarga en algunos navegadores.
-  setTimeout(() => URL.revokeObjectURL(enlace.href), 10_000)
 }
